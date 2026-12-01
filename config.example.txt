@@ -1,0 +1,5 @@
+# Copy this file to config.txt to point the launchers at a ComfyUI you already have.
+# install.bat writes config.txt for you.
+#
+# Folder that contains python_embeded and ComfyUI:
+COMFY_DIR=C:\ComfyUI_windows_portable

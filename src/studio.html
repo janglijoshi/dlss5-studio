@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLSS 5 Studio</title>
+<style>
+:root{
+  --bg:#0a0c0b; --p1:#101312; --p2:#151917; --p3:#1b201d; --line:#242b27; --line2:#2e3631;
+  --tx:#e7ece8; --dim:#8a958f; --dim2:#5f6a64;
+  --ac:#76b900; --ac2:#8fd400; --acd:rgba(118,185,0,.16); --acl:rgba(118,185,0,.45);
+  --warn:#f0b429; --err:#ff6262; --info:#5ab0ff;
+  --r:8px; --mono:"Cascadia Mono","Consolas",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ---------- header ---------- */
+header{height:50px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--p1)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:.2px;font-size:14px}
+.brand .mark{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--ac) 0 50%,#2e4a00 50% 100%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.08) inset}
+.brand small{color:var(--dim);font-weight:500;margin-left:2px}
+.pill{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:13px;background:var(--p2);
+  border:1px solid var(--line);color:var(--dim);font-size:12px;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim2);flex:none}
+.pill.ok .dot{background:var(--ac);box-shadow:0 0 8px var(--ac)}
+.pill.busy .dot{background:var(--warn);animation:pulse 1.2s infinite}
+.pill.bad .dot{background:var(--err)}
+.pill.ok{color:var(--tx)}
+@keyframes pulse{50%{opacity:.3}}
+.grow{flex:1}
+
+.btn{height:30px;padding:0 12px;border-radius:7px;border:1px solid var(--line2);background:var(--p3);display:inline-flex;align-items:center;
+  gap:7px;white-space:nowrap;transition:background .12s,border-color .12s}
+.btn:hover{background:#232925;border-color:#3a443e}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#0b1200;font-weight:650}
+.btn.pri:hover{background:var(--ac2)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--dim)}
+.btn.ghost:hover{color:var(--tx);background:var(--p3)}
+.btn.danger:hover{border-color:var(--err);color:var(--err)}
+.btn.sm{height:26px;padding:0 9px;font-size:12px}
+.btn svg{width:14px;height:14px}
+
+/* ---------- layout ---------- */
+main{display:grid;grid-template-columns:300px minmax(0,1fr) 370px;height:calc(100% - 50px)}
+aside,section{min-height:0}
+#queue{border-right:1px solid var(--line);background:var(--p1);display:flex;flex-direction:column}
+#panel{border-left:1px solid var(--line);background:var(--p1);display:flex;flex-direction:column}
+.sec-h{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;color:var(--dim);font-size:11px;font-weight:650;letter-spacing:.9px;text-transform:uppercase}
+
+/* ---------- queue ---------- */
+.q-tools{display:flex;gap:6px;padding:0 12px 8px}
+.q-tools .btn{flex:1;justify-content:center}
+.paste{display:flex;gap:6px;padding:0 12px 10px}
+.paste input{flex:1;min-width:0}
+input.txt,select.sel{height:28px;border-radius:6px;border:1px solid var(--line2);background:var(--bg);padding:0 9px;outline:none}
+input.txt:focus,select.sel:focus{border-color:var(--acl)}
+select.sel{padding-right:6px}
+#jobs{flex:1;overflow:auto;padding:2px 10px 10px;display:flex;flex-direction:column;gap:6px}
+.job{border:1px solid var(--line);background:var(--p2);border-radius:var(--r);padding:8px;display:grid;grid-template-columns:76px minmax(0,1fr);gap:9px;cursor:pointer;position:relative}
+.job:hover{border-color:var(--line2)}
+.job.sel{border-color:var(--acl);background:#141b12}
+.job.test{margin-left:14px}
+.job .th{width:76px;height:43px;border-radius:4px;background:#000 center/cover;border:1px solid var(--line)}
+.job .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:18px}
+.job .meta{color:var(--dim);font-size:11.5px;margin-top:1px}
+.job .trim{color:var(--ac);font-size:11.5px}
+.job .st{grid-column:1/-1;font-size:12px;color:var(--dim);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.job .st .btn{height:22px;padding:0 7px;font-size:11.5px}
+.job .st b{color:var(--tx);font-weight:600}
+.job .st.err{color:var(--err);white-space:pre-wrap;word-break:break-word;font-size:11.5px}
+.job .x{position:absolute;right:5px;top:5px;width:20px;height:20px;border:0;border-radius:4px;background:transparent;color:var(--dim2);display:grid;place-items:center}
+.job .x:hover{background:var(--p3);color:var(--err)}
+.bar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--bg);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac);border-radius:2px;transition:width .4s}
+.tag{font-size:10.5px;font-weight:700;letter-spacing:.5px;padding:1px 6px;border-radius:4px;text-transform:uppercase}
+.tag.done{background:var(--acd);color:var(--ac)}
+.tag.failed{background:rgba(255,98,98,.14);color:var(--err)}
+.tag.running{background:rgba(240,180,41,.14);color:var(--warn)}
+.tag.queued,.tag.cancelled,.tag.ready{background:var(--p3);color:var(--dim)}
+.q-foot{border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:6px;align-items:center}
+.q-foot .pri{flex:1;justify-content:center;height:34px}
+.empty-q{color:var(--dim2);text-align:center;padding:26px 8px;font-size:12px}
+
+/* ---------- viewer ---------- */
+#viewer{display:flex;flex-direction:column;background:var(--bg)}
+.v-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;background:var(--p2);border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+.seg button{height:24px;white-space:nowrap;border:0;background:transparent;border-radius:5px;padding:0 10px;color:var(--dim);font-size:12px}
+.seg button:hover{color:var(--tx)}
+.seg button.on{background:var(--p3);color:var(--tx);box-shadow:0 0 0 1px var(--line2) inset}
+.badge{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.badge i{width:8px;height:8px;border-radius:2px;background:var(--dim2)}
+.badge.dlss i{background:var(--ac)} .badge.rend i{background:var(--info)} .badge.grade i{background:var(--warn)}
+.stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:16px;overflow:hidden;
+  background:radial-gradient(circle at 50% 40%,#111513 0,#0a0c0b 70%)}
+.frame{position:relative;user-select:none;touch-action:none;box-shadow:0 10px 40px rgba(0,0,0,.6);background:#000}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;-webkit-user-drag:none}
+.frame .lbl{position:absolute;z-index:2;top:10px;font-size:10.5px;font-weight:700;letter-spacing:1px;padding:3px 8px;border-radius:4px;background:rgba(0,0,0,.6);
+  backdrop-filter:blur(4px);pointer-events:none}
+.frame .lbl.l{left:10px;color:#cfd6d2} .frame .lbl.r{right:10px;color:var(--ac)}
+.frame .handle{position:absolute;z-index:3;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);cursor:ew-resize}
+.frame .handle::after{content:"";position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
+  background:rgba(10,12,11,.75) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M9 6l-6 6 6 6M15 6l6 6-6 6'/%3E%3C/svg%3E") center/16px no-repeat;
+  border:2px solid #fff}
+.frame.side{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:transparent;box-shadow:none}
+.frame.side .pane{position:relative;background:#000;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.spin{position:absolute;right:24px;bottom:24px;display:none;align-items:center;gap:8px;background:rgba(10,12,11,.85);border:1px solid var(--line2);
+  padding:7px 12px;border-radius:8px;font-size:12px;color:var(--dim)}
+.spin.on{display:flex}
+.spin::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--ac);animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.empty{max-width:420px;text-align:center;color:var(--dim)}
+.empty h2{color:var(--tx);font-size:20px;font-weight:650;margin:0 0 6px}
+.empty p{margin:0 0 18px}
+.empty .row{display:flex;gap:8px;justify-content:center}
+.empty .big{width:64px;height:64px;margin:0 auto 16px;border-radius:16px;border:1px dashed var(--line2);display:grid;place-items:center;color:var(--ac)}
+
+.timeline{padding:10px 16px 4px;border-top:1px solid var(--line);background:var(--p1)}
+.tl-row{display:flex;align-items:center;gap:12px}
+.tl-time{min-width:132px;color:var(--dim);font-size:12px}
+.tl-time b{color:var(--tx);font-weight:500}
+input[type=range].tl{flex:1}
+.v-actions{display:flex;align-items:center;gap:6px;padding:8px 16px 12px;background:var(--p1);flex-wrap:wrap}
+.v-actions .sep{width:1px;height:20px;background:var(--line2);margin:0 4px}
+.hint{color:var(--dim2);font-size:11.5px}
+kbd{font-family:var(--mono);font-size:10.5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim)}
+
+/* ---------- range ---------- */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:18px;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--trk,var(--line2))}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--trk,var(--line2))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;margin-top:-5px;background:#f2f5f3;border:0;
+  box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#f2f5f3;border:0;box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+input[type=range]:hover::-webkit-slider-thumb{background:var(--ac2)}
+input[type=range].tl::-webkit-slider-runnable-track{height:6px;border-radius:3px}
+input[type=range].tl::-webkit-slider-thumb{margin-top:-4px}
+
+/* ---------- panel ---------- */
+.tabs{display:flex;padding:10px 12px 0;gap:2px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;height:34px;border:0;background:transparent;color:var(--dim);border-bottom:2px solid transparent;font-weight:600;font-size:12.5px}
+.tabs button:hover{color:var(--tx)}
+.tabs button.on{color:var(--tx);border-bottom-color:var(--ac)}
+.tabbody{flex:1;overflow:auto;padding:6px 0 16px}
+.tabbody>div{display:none}.tabbody>div.on{display:block}
+.grp{padding:8px 16px 4px}
+.grp-h{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:11px;font-weight:650;letter-spacing:.9px;text-transform:uppercase;margin:8px 0 8px}
+.grp-h::after{content:"";flex:1;height:1px;background:var(--line)}
+details.grp>summary{list-style:none;cursor:pointer}
+details.grp>summary::-webkit-details-marker{display:none}
+details.grp>summary .grp-h::before{content:"▸";font-size:10px;color:var(--dim2)}
+details[open].grp>summary .grp-h::before{content:"▾"}
+.ctl{display:grid;grid-template-columns:112px 1fr 54px;align-items:center;gap:10px;min-height:30px}
+.ctl label{color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+.ctl.changed label{color:var(--tx)}
+.ctl.changed label::after{content:" •";color:var(--ac)}
+.ctl input.num{width:54px;height:24px;border-radius:5px;border:1px solid transparent;background:transparent;text-align:right;padding:0 6px;font-size:12px;color:var(--dim);outline:none}
+.ctl input.num:hover{border-color:var(--line2)}
+.ctl input.num:focus{border-color:var(--acl);color:var(--tx);background:var(--bg)}
+.ctl.wide{grid-template-columns:112px 1fr}
+.ctl .seg{width:100%}
+.ctl .seg button{flex:1;padding:0 4px}
+.ctl select.sel,.ctl input.txt{width:100%}
+.sw{position:relative;width:34px;height:20px;border-radius:10px;background:var(--line2);border:0;transition:background .15s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#cfd6d2;transition:left .15s}
+.sw.on{background:var(--ac)}.sw.on::after{left:17px;background:#fff}
+.master{display:flex;align-items:center;gap:10px;margin:10px 16px 2px;padding:10px 12px;border-radius:var(--r);background:var(--p2);border:1px solid var(--line)}
+.master b{font-weight:600}.master span{color:var(--dim);font-size:12px;display:block}
+.master .grow{min-width:0}
+.off-dim .grp{opacity:.4;pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:26px;padding:0 10px;border-radius:13px;border:1px solid var(--line2);background:var(--p2);font-size:12px;color:var(--dim)}
+.chip:hover{color:var(--tx);border-color:#3c4740}
+.chip.on{border-color:var(--ac);color:var(--ac);background:var(--acd)}
+.note{color:var(--dim2);font-size:11.5px;margin:4px 0 6px}
+.note.warn{color:var(--warn)}
+.wait{margin:18px 16px;padding:14px;border-radius:var(--r);border:1px dashed var(--line2);color:var(--dim);font-size:12.5px}
+.p-foot{border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:6px;align-items:center}
+.p-foot select{flex:1;min-width:0}
+.pathrow{display:flex;gap:6px}.pathrow input{flex:1;min-width:0}
+/* special slider tracks */
+.trk-temp{--trk:linear-gradient(90deg,#4f8fff,#3a4440 50%,#ffa23a)}
+.trk-tint{--trk:linear-gradient(90deg,#3ddc6a,#3a4440 50%,#e14ee6)}
+.trk-hue{--trk:linear-gradient(90deg,#ff4d4d,#ffd84d,#4dff6a,#4dd8ff,#6a4dff,#ff4dd8,#ff4d4d)}
+.trk-sat{--trk:linear-gradient(90deg,#777,#3a4440 50%,#ff5a9e)}
+.trk-r{--trk:linear-gradient(90deg,#28d0d0,#3a4440 50%,#ff4747)}
+.trk-g{--trk:linear-gradient(90deg,#e14ee6,#3a4440 50%,#3ddc6a)}
+.trk-b{--trk:linear-gradient(90deg,#ffd24a,#3a4440 50%,#4f8fff)}
+.trk-exp{--trk:linear-gradient(90deg,#111,#3a4440 50%,#eee)}
+.toast-wrap{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:50;max-width:420px}
+.toast{background:var(--p3);border:1px solid var(--line2);border-left:3px solid var(--ac);padding:10px 12px;border-radius:7px;box-shadow:0 8px 30px rgba(0,0,0,.5);
+  font-size:12.5px;white-space:pre-wrap;word-break:break-word;animation:tin .2s}
+.toast.err{border-left-color:var(--err)}
+@keyframes tin{from{transform:translateY(8px);opacity:0}}
+.closed{position:fixed;inset:0;background:rgba(5,6,6,.92);display:none;place-items:center;z-index:60;text-align:center;color:var(--dim)}
+.closed h2{color:var(--tx)}
+/* file browser */
+.modal{position:fixed;inset:0;background:rgba(4,5,5,.72);display:none;place-items:center;z-index:40;backdrop-filter:blur(2px)}
+.modal.on{display:grid}
+.dlg{width:min(860px,94vw);height:min(600px,88vh);background:var(--p1);border:1px solid var(--line2);border-radius:12px;display:grid;
+  grid-template-rows:auto auto 1fr auto;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+.dlg-h{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;font-weight:650;font-size:14px}
+.dlg-bar{display:flex;gap:6px;padding:0 16px 10px;border-bottom:1px solid var(--line)}
+.dlg-bar input{flex:1;min-width:0;font-family:var(--mono);font-size:12px}
+.dlg-body{display:grid;grid-template-columns:170px 1fr;min-height:0}
+.places{border-right:1px solid var(--line);padding:8px;overflow:auto}
+.places button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--dim);padding:6px 9px;border-radius:6px;font-size:12.5px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.places button:hover{background:var(--p3);color:var(--tx)}
+.fl{overflow:auto;padding:6px}
+.fe{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:6px;cursor:pointer;user-select:none}
+.fe:hover{background:var(--p2)}
+.fe.sel{background:var(--acd)}
+.fe .ic{width:18px;text-align:center;flex:none;color:var(--dim)}
+.fe.dir .ic{color:#d9b44a}
+.fe .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fe .sz{color:var(--dim2);font-size:11.5px}
+.fe .ck{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--line2);flex:none;display:grid;place-items:center;font-size:11px;color:#0b1200}
+.fe.sel .ck{background:var(--ac);border-color:var(--ac)}
+.fl .none{color:var(--dim2);padding:20px;text-align:center}
+.dlg-f{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+.banner{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:70;background:#2a1414;border:1px solid var(--err);color:#ffd9d9;
+  padding:12px 16px;border-radius:9px;max-width:640px;font-size:13px;display:none;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.banner b{color:#fff}
+.banner.on{display:block}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2a312d;border-radius:5px;border:2px solid var(--p1)}
+::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="mark"></div>DLSS 5 Studio <small>for recorded video</small></div>
+  <span class="pill busy" id="pComfy" title=""><span class="dot"></span><span id="pComfyT">ComfyUI starting…</span></span>
+  <span class="pill" id="pFF"><span class="dot"></span><span id="pFFT">ffmpeg</span></span>
+  <button class="btn sm" id="bRetry" style="display:none">Retry</button>
+  <div class="grow"></div>
+  <button class="btn ghost sm" id="bQuit" title="Stop the studio and ComfyUI">Quit studio</button>
+</header>
+
+<main>
+  <!-- ================= queue ================= -->
+  <aside id="queue">
+    <div class="sec-h">Queue <span class="grow"></span><span id="qCount" class="mono" style="letter-spacing:0"></span></div>
+    <div class="q-tools">
+      <button class="btn" id="bAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Add videos</button>
+      <button class="btn" id="bAddDir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h6l2 2h10v10H3z"/></svg>Add folder</button>
+    </div>
+    <div class="paste"><input class="txt" id="pastePath" placeholder="…or paste a file / folder path"><button class="btn sm" id="bPaste">Add</button></div>
+    <div id="jobs"></div>
+    <div class="q-foot">
+      <button class="btn pri" id="bRender">Render queue</button>
+      <button class="btn danger" id="bCancel" style="display:none">Cancel</button>
+      <button class="btn ghost sm" id="bClear" title="Remove finished items from the list">Clear done</button>
+    </div>
+  </aside>
+
+  <!-- ================= viewer ================= -->
+  <section id="viewer">
+    <div class="v-top">
+      <div class="seg" id="viewMode">
+        <button data-m="wipe" class="on">Wipe</button><button data-m="side">Side by side</button><button data-m="orig">Original</button><button data-m="res">Result</button>
+      </div>
+      <div class="badge" id="kind"><i></i><span>—</span></div>
+      <div class="grow"></div>
+      <label class="badge" id="renderedWrap" style="display:none;cursor:pointer"><button class="sw" id="swRendered"></button>Show rendered file</label>
+    </div>
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">
+        <div class="big"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4-2.5z" fill="currentColor"/></svg></div>
+        <h2>Add a recording to begin</h2>
+        <p>Pick gameplay videos, scrub to a good moment, tune DLSS 5 and the color grade with a live before/after, then render.</p>
+        <div class="row"><button class="btn pri" id="bAdd2">Add videos</button><button class="btn" id="bAddDir2">Add folder</button></div>
+      </div>
+      <div class="frame" id="frame" style="display:none">
+        <img id="imOrig" alt=""><img id="imRes" alt="">
+        <span class="lbl l">ORIGINAL</span><span class="lbl r" id="lblR">RESULT</span>
+        <div class="handle" id="handle"></div>
+      </div>
+      <div class="spin" id="spin"><span id="spinT">Updating preview…</span></div>
+    </div>
+    <div class="timeline">
+      <div class="tl-row">
+        <div class="tl-time mono"><b id="tNow">0:00.0</b> / <span id="tDur">0:00</span></div>
+        <input type="range" class="tl" id="tl" min="0" max="1" step="0.01" value="0">
+      </div>
+    </div>
+    <div class="v-actions">
+      <button class="btn sm" id="bIn" title="Set in point (I)">Set in</button>
+      <button class="btn sm" id="bOut" title="Set out point (O)">Set out</button>
+      <button class="btn sm ghost" id="bTrimClr">Clear trim</button>
+      <span class="mono hint" id="trimInfo"></span>
+      <span class="sep"></span>
+      <button class="btn sm" id="bDlssFrame" title="Run DLSS 5 on this single frame">Preview DLSS 5 on this frame</button>
+      <button class="btn sm" id="bTest">Test render</button>
+      <div class="grow"></div>
+      <span class="hint"><kbd>←</kbd><kbd>→</kbd> 1 s · <kbd>Shift</kbd> 10 s · <kbd>I</kbd>/<kbd>O</kbd> trim · <kbd>C</kbd> compare</span>
+    </div>
+  </section>
+
+  <!-- ================= controls ================= -->
+  <aside id="panel">
+    <div class="tabs" id="tabs">
+      <button data-t="dlss" class="on">DLSS 5</button><button data-t="color">Color</button><button data-t="detail">Detail</button><button data-t="output">Output</button>
+    </div>
+    <div class="tabbody">
+      <div id="t-dlss" class="on"></div>
+      <div id="t-color"></div>
+      <div id="t-detail"></div>
+      <div id="t-output"></div>
+    </div>
+    <div class="p-foot">
+      <select class="sel" id="presetSel"><option value="">My presets…</option></select>
+      <input class="txt" id="presetName" placeholder="Preset name" style="width:110px;display:none">
+      <button class="btn sm" id="bPresetSave">Save</button>
+      <button class="btn sm ghost danger" id="bPresetDel" title="Delete the selected preset">Delete</button>
+      <button class="btn sm ghost" id="bResetAll" title="Reset every setting">Reset</button>
+    </div>
+  </aside>
+</main>
+<div class="toast-wrap" id="toasts"></div>
+<div class="banner" id="banner"></div>
+<div class="modal" id="fb">
+  <div class="dlg">
+    <div class="dlg-h"><span id="fbTitle">Add videos</span><span class="grow"></span><button class="btn ghost sm" id="fbClose">✕</button></div>
+    <div class="dlg-bar">
+      <button class="btn sm" id="fbUp" title="Up one folder">↑ Up</button>
+      <input class="txt" id="fbPath" spellcheck="false">
+      <button class="btn sm" id="fbGo">Go</button>
+    </div>
+    <div class="dlg-body"><div class="places" id="fbPlaces"></div><div class="fl" id="fbList"></div></div>
+    <div class="dlg-f"><span class="hint" id="fbInfo"></span><span class="grow"></span>
+      <button class="btn" id="fbCancel">Cancel</button>
+      <button class="btn" id="fbFolder">Add whole folder</button>
+      <button class="btn pri" id="fbOk">Add selected</button>
+    </div>
+  </div>
+</div>
+<div class="closed" id="closed"><div><h2>Studio closed</h2><p>ComfyUI was stopped. You can close this tab.</p></div></div>
+
+<script>
+"use strict";
+/* ====================================================================== */
+/* helpers                                                                 */
+/* ====================================================================== */
+const $ = s => document.querySelector(s);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json", "X-Studio": "1"}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg, err) {
+  const t = el("div", "toast" + (err ? " err" : ""), msg);
+  $("#toasts").append(t);
+  setTimeout(() => t.remove(), err ? 9000 : 3500);
+}
+const fmtT = (s, dec = 1) => {
+  s = Math.max(0, s || 0); const m = Math.floor(s / 60), h = Math.floor(m / 60);
+  const ss = (s % 60).toFixed(dec).padStart(dec ? 3 + dec : 2, "0");
+  return (h ? h + ":" + String(m % 60).padStart(2, "0") : m) + ":" + ss;
+};
+const getP = (o, p) => p.reduce((a, k) => (a == null ? a : a[k]), o);
+const setP = (o, p, v) => { let a = o; for (let i = 0; i < p.length - 1; i++) a = a[p[i]] ??= {}; a[p[p.length - 1]] = v; };
+
+/* ====================================================================== */
+/* state                                                                   */
+/* ====================================================================== */
+const GRADE_DEF = {enabled: true, exposure: 0, contrast: 0, brightness: 0, gamma: 0, saturation: 0, vibrance: 0, temperature: 0, tint: 0, hue: 0,
+  shadows: 0, highlights: 0, blacks: 0, whites: 0, sh_r: 0, sh_g: 0, sh_b: 0, mid_r: 0, mid_g: 0, mid_b: 0, hi_r: 0, hi_g: 0, hi_b: 0,
+  lut_path: "", lut_strength: 100, sharpen: 0, denoise: 0, vignette: 0, grain: 0};
+const OUT_DEF = {codec: "HEVC", container: "MP4", quality: "Best", encoder: "auto", audio: true, out_dir: "", suffix: "_DLSS5", compare: "none", test_seconds: 5, verify: true};
+const COLOR_KEYS = Object.keys(GRADE_DEF).filter(k => !["enabled", "lut_path", "lut_strength", "sharpen", "denoise", "vignette", "grain"].includes(k));
+const LOOKS = {
+  "None": {},
+  "Vivid": {saturation: 18, vibrance: 35, contrast: 12},
+  "Warm": {temperature: 35, tint: 6, vibrance: 10, highlights: -8},
+  "Cool": {temperature: -30, contrast: 8, vibrance: 8},
+  "Teal & orange": {sh_r: -12, sh_g: 6, sh_b: 22, hi_r: 18, hi_g: 6, hi_b: -14, contrast: 15, saturation: 10},
+  "Punchy": {contrast: 30, shadows: -15, highlights: 12, vibrance: 25},
+  "HDR-ish": {shadows: 40, highlights: -45, vibrance: 20, contrast: 10},
+  "Film fade": {blacks: 22, contrast: -10, saturation: -15, temperature: 8},
+  "Bleach": {saturation: -45, contrast: 35, highlights: -10},
+  "Mono": {saturation: -100, contrast: 15},
+};
+
+let S = null;                 // current settings
+let presets = {};             // saved user presets
+let schema = null;            // DLSS5 node schema from ComfyUI
+let jobs = [], sel = null, times = {}, comfyState = "starting";
+let viewMode = "wipe", wipe = 0.5, useRendered = true;
+const refreshers = [];
+
+/* ====================================================================== */
+/* controls                                                                */
+/* ====================================================================== */
+function changed(path) {
+  if (path[0] === "dlss" && path[1] === "values") S.dlss.look = "custom";
+  if (path[0] !== "output") useRendered = false;
+  refreshAll();
+  saveSoon();
+  if (path[0] !== "output") previewSoon();
+}
+function set(path, v) { setP(S, path, v); changed(path); }
+
+function grp(parent, title, open) {
+  if (open === undefined) {
+    const g = el("div", "grp"); if (title) g.append(el("div", "grp-h", title)); parent.append(g); return g;
+  }
+  const d = el("details", "grp"); d.open = !!open;
+  const s = el("summary"); s.append(el("div", "grp-h", title)); d.append(s); parent.append(d); return d;
+}
+function slider(parent, path, o) {
+  const row = el("div", "ctl" + (o.cls ? " " + o.cls : ""));
+  const lab = el("label", null, o.label); lab.title = (o.tip ? o.tip + "\n" : "") + "Double-click to reset";
+  const rng = el("input"); rng.type = "range"; rng.min = o.min; rng.max = o.max; rng.step = o.step ?? 1;
+  const num = el("input", "num"); num.type = "text";
+  const fmt = o.fmt || (v => (o.step && o.step < 1) ? (+v).toFixed(o.step < 0.1 ? 2 : 1) : String(Math.round(v)));
+  const def = () => typeof o.def === "function" ? o.def() : o.def;
+  rng.addEventListener("input", () => set(path, +rng.value));
+  num.addEventListener("change", () => { const v = parseFloat(num.value); if (!isNaN(v)) set(path, clamp(v, +o.min, +o.max)); else refreshAll(); });
+  num.addEventListener("keydown", e => e.key === "Enter" && num.blur());
+  lab.addEventListener("dblclick", () => set(path, def()));
+  row.append(lab, rng, num); parent.append(row);
+  refreshers.push(() => { const v = getP(S, path) ?? def(); rng.value = v; if (document.activeElement !== num) num.value = fmt(v) + (o.unit || ""); row.classList.toggle("changed", Math.abs(v - def()) > 1e-9); });
+}
+function segmented(parent, path, label, options, labels) {
+  const row = el("div", "ctl wide"); row.append(el("label", null, label));
+  const seg = el("div", "seg");
+  options.forEach((opt, i) => { const b = el("button", null, labels ? labels[i] : opt); b.onclick = () => set(path, opt); seg.append(b); b.dataset.v = opt; });
+  row.append(seg); parent.append(row);
+  refreshers.push(() => { const v = getP(S, path); seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(v))); });
+}
+function select(parent, path, label, options, labels) {
+  const row = el("div", "ctl wide"); row.append(el("label", null, label));
+  const s = el("select", "sel");
+  options.forEach((opt, i) => { const o = el("option", null, labels ? labels[i] : opt); o.value = opt; s.append(o); });
+  s.onchange = () => set(path, s.value);
+  row.append(s); parent.append(row);
+  refreshers.push(() => { s.value = getP(S, path); });
+  return s;
+}
+function toggle(parent, path, label, note) {
+  const row = el("div", "ctl wide"); const l = el("label", null, label); if (note) l.title = note;
+  const w = el("div"); const sw = el("button", "sw"); sw.onclick = () => set(path, !getP(S, path)); w.append(sw);
+  row.append(l, w); parent.append(row);
+  refreshers.push(() => sw.classList.toggle("on", !!getP(S, path)));
+}
+function textField(parent, path, label, ph, browse) {
+  const row = el("div", "ctl wide"); row.append(el("label", null, label));
+  const wrap = el("div", "pathrow"); const i = el("input", "txt"); i.placeholder = ph || "";
+  i.onchange = () => set(path, i.value.trim().replace(/^"|"$/g, ""));
+  wrap.append(i);
+  if (browse) { const b = el("button", "btn sm", "Browse"); b.onclick = async () => { const cur = getP(S, path) || ""; const r = await openBrowser(browse === "lut" ? "lut" : "outdir", cur); if (r) set(path, r); }; wrap.append(b); }
+  row.append(wrap); parent.append(row);
+  refreshers.push(() => { if (document.activeElement !== i) i.value = getP(S, path) ?? ""; });
+}
+function master(parent, path, title, sub) {
+  const m = el("div", "master"); const t = el("div", "grow"); t.append(el("b", null, title), el("span", null, sub));
+  const sw = el("button", "sw"); sw.onclick = () => set(path, !getP(S, path));
+  m.append(t, sw); parent.append(m);
+  refreshers.push(() => { const on = !!getP(S, path); sw.classList.toggle("on", on); parent.classList.toggle("off-dim", !on); });
+}
+function refreshAll() { refreshers.forEach(f => f()); updateButtons(); }
+
+/* ---------------------------- DLSS tab ------------------------------- */
+const DLSS_LABELS = {
+  upscaling_mode: ["Upscaling", "Output resolution relative to the video. 1x = native (DLAA)."],
+  nr_style: ["Style", "Overall look of the neural renderer."],
+  nr_intensity: ["Intensity", "Below 1 blends back toward the original. Above 1 has no extra effect."],
+  local_tone_strength: ["Local tone", "Local contrast / lighting rebalancing."],
+  local_structure_strength: ["Local structure", "Fine texture and surface detail."],
+  skin_structure_strength: ["Skin detail", "Skin texture. Lower it if faces change too much. Needs the skin mask."],
+  automatic_mask: ["Skin mask", "Detect skin so it can be treated separately."],
+  nr_preset: ["NR preset", ""], dlss_model_preset: ["DLSS model", "Super-resolution model preset."],
+  motion: ["Motion vectors", "auto/optical_flow estimate motion from the video. none = no temporal data."],
+  scene_change_threshold: ["Scene cut", "Lower = more scene cuts detected (history reset)."],
+  warmup_frames: ["Warm-up", "Frames used to settle temporal history at the start."],
+  runtime_dir: ["Runtime folder", "Leave empty to auto-detect."],
+};
+const MAIN_DLSS = ["upscaling_mode", "nr_style", "nr_intensity", "local_tone_strength", "local_structure_strength", "skin_structure_strength", "automatic_mask"];
+function fieldDefault(f) { if (f.default !== undefined && f.default !== null) return f.default; if (f.kind === "COMBO") return f.options[0]; if (f.kind === "BOOLEAN") return false; if (f.kind === "STRING") return ""; return f.min ?? 0; }
+function coerceUI(f, v) {
+  if (f.kind === "BOOLEAN") return typeof v === "boolean" ? v : ["on", "true", "1", "yes"].includes(String(v).toLowerCase());
+  if (f.kind === "COMBO") { const lv = String(v).toLowerCase(); return f.options.find(o => String(o).toLowerCase() === lv) ?? f.options.find(o => String(o).toLowerCase().startsWith(lv)) ?? fieldDefault(f); }
+  if (f.kind === "FLOAT" || f.kind === "INT") return +v;
+  return v;
+}
+function applyLook(look) {
+  const vals = {};
+  schema.fields.forEach(f => vals[f.name] = fieldDefault(f));
+  const p = (schema.presets || {})[look] || {};
+  for (const [k, v] of Object.entries(p)) { const f = schema.fields.find(x => x.name === k); if (f) vals[k] = coerceUI(f, v); }
+  if (vals.runtime_dir !== undefined) vals.runtime_dir = S.dlss.values?.runtime_dir || "";
+  S.dlss.values = vals; S.dlss.look = look; useRendered = false; refreshAll(); saveSoon(); previewSoon();
+}
+function buildDlss() {
+  const root = $("#t-dlss"); root.innerHTML = "";
+  master(root, ["dlss", "enabled"], "Enhance with DLSS 5", "Neural rendering pass. Turn off to only color-grade.");
+  if (!schema || !schema.fields.length) {
+    const w = el("div", "wait"); w.id = "dlssWait";
+    w.textContent = comfyState === "error" || comfyState === "offline" ? "ComfyUI is not available — DLSS 5 settings appear when it is running. Color grading still works." : "Waiting for ComfyUI to start… the DLSS 5 settings appear here when it's ready (first start can take a minute).";
+    root.append(w); return;
+  }
+  // make sure every field has a value
+  S.dlss.values = S.dlss.values || {};
+  schema.fields.forEach(f => { S.dlss.values[f.name] = S.dlss.values[f.name] === undefined ? fieldDefault(f) : coerceUI(f, S.dlss.values[f.name]); });
+  const g0 = grp(root, "Look");
+  const looks = ["natural", "subtle", "cinematic", "max", "balanced"];
+  const row = el("div", "chips");
+  [...looks, "custom"].forEach(l => {
+    const c = el("button", "chip", l[0].toUpperCase() + l.slice(1)); c.dataset.l = l;
+    if (l === "custom") { c.disabled = true; c.style.cursor = "default"; } else c.onclick = () => applyLook(l);
+    row.append(c);
+  });
+  g0.append(row);
+  refreshers.push(() => row.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c.dataset.l === (S.dlss.look || "custom"))));
+  const note = el("div", "note"); g0.append(note);
+  refreshers.push(() => {
+    const j = jobs.find(x => x.id === sel), f = schema.fields.find(x => x.name === "upscaling_mode");
+    const m = f ? parseFloat(S.dlss.values.upscaling_mode) || 1 : 1;
+    note.textContent = j && j.info.w ? `Output: ${Math.round(j.info.w * m / 2) * 2} × ${Math.round(j.info.h * m / 2) * 2}` + (m > 1 ? "  (upscaled)" : "  (native)") : "";
+  });
+
+  const g1 = grp(root, "Neural rendering");
+  const adv = grp(root, "Advanced", false);
+  for (const f of schema.fields) {
+    const [label, tip] = DLSS_LABELS[f.name] || [f.name.replace(/_/g, " "), f.tooltip];
+    const parent = MAIN_DLSS.includes(f.name) ? g1 : adv;
+    const path = ["dlss", "values", f.name];
+    if (f.kind === "COMBO") {
+      if (f.options.length <= 4 && f.options.every(o => String(o).length < 14)) segmented(parent, path, label, f.options);
+      else select(parent, path, label, f.options);
+    } else if (f.kind === "BOOLEAN") toggle(parent, path, label, tip);
+    else if (f.kind === "FLOAT" || f.kind === "INT") {
+      const step = f.kind === "INT" ? 1 : (f.step && f.step < 1 ? f.step : 0.01);
+      let mx = f.max ?? 2;
+      if (f.name === "nr_intensity") mx = Math.min(mx, 1);
+      slider(parent, path, {label, tip, min: f.min ?? 0, max: mx, step, def: () => fieldDefault(f)});
+    } else textField(parent, path, label, "auto");
+  }
+  adv.append(el("div", "note", "Hover a label for help. Double-click a label to reset that value."));
+}
+
+/* ---------------------------- Color tab ------------------------------ */
+function buildColor() {
+  const root = $("#t-color"); root.innerHTML = "";
+  master(root, ["grade", "enabled"], "Color grading", "Applied after DLSS 5 (ffmpeg). Detail effects are part of it.");
+  const g0 = grp(root, "Looks");
+  const chips = el("div", "chips");
+  Object.keys(LOOKS).forEach(name => {
+    const c = el("button", "chip", name);
+    c.onclick = () => { useRendered = false; COLOR_KEYS.forEach(k => S.grade[k] = GRADE_DEF[k]); Object.assign(S.grade, LOOKS[name]); S.grade.enabled = true; refreshAll(); saveSoon(); previewSoon(); };
+    chips.append(c);
+  });
+  g0.append(chips);
+  refreshers.push(() => chips.querySelectorAll(".chip").forEach(c => {
+    const L = LOOKS[c.textContent]; c.classList.toggle("on", COLOR_KEYS.every(k => (S.grade[k] ?? 0) === (L[k] ?? GRADE_DEF[k])));
+  }));
+  const G = (k) => ["grade", k];
+  const g1 = grp(root, "Light");
+  slider(g1, G("exposure"), {label: "Exposure", min: -2, max: 2, step: 0.05, def: 0, unit: "", cls: "trk-exp", fmt: v => (v > 0 ? "+" : "") + (+v).toFixed(2)});
+  slider(g1, G("contrast"), {label: "Contrast", min: -100, max: 100, def: 0});
+  slider(g1, G("brightness"), {label: "Brightness", min: -100, max: 100, def: 0});
+  slider(g1, G("gamma"), {label: "Gamma (mids)", min: -100, max: 100, def: 0});
+  const g2 = grp(root, "Tone");
+  slider(g2, G("highlights"), {label: "Highlights", min: -100, max: 100, def: 0});
+  slider(g2, G("shadows"), {label: "Shadows", min: -100, max: 100, def: 0});
+  slider(g2, G("whites"), {label: "Whites", min: -100, max: 100, def: 0});
+  slider(g2, G("blacks"), {label: "Blacks / fade", min: 0, max: 100, def: 0, tip: "Lifts the black point for a faded, filmic look"});
+  const g3 = grp(root, "Color");
+  slider(g3, G("temperature"), {label: "Temperature", min: -100, max: 100, def: 0, cls: "trk-temp"});
+  slider(g3, G("tint"), {label: "Tint", min: -100, max: 100, def: 0, cls: "trk-tint"});
+  slider(g3, G("saturation"), {label: "Saturation", min: -100, max: 100, def: 0, cls: "trk-sat"});
+  slider(g3, G("vibrance"), {label: "Vibrance", min: -100, max: 100, def: 0, tip: "Boosts muted colors more than already-saturated ones"});
+  slider(g3, G("hue"), {label: "Hue shift", min: -180, max: 180, def: 0, cls: "trk-hue", unit: "°"});
+  for (const [key, title] of [["sh", "Shadows balance"], ["mid", "Midtones balance"], ["hi", "Highlights balance"]]) {
+    const d = grp(root, title, false);
+    slider(d, G(key + "_r"), {label: "Cyan ↔ Red", min: -100, max: 100, def: 0, cls: "trk-r"});
+    slider(d, G(key + "_g"), {label: "Magenta ↔ Green", min: -100, max: 100, def: 0, cls: "trk-g"});
+    slider(d, G(key + "_b"), {label: "Yellow ↔ Blue", min: -100, max: 100, def: 0, cls: "trk-b"});
+  }
+  const g4 = grp(root, "LUT");
+  textField(g4, G("lut_path"), "LUT file", ".cube file (optional)", "lut");
+  slider(g4, G("lut_strength"), {label: "LUT strength", min: 0, max: 100, def: 100, unit: "%"});
+  g4.append(el("div", "note", "The LUT is applied first, then the sliders above."));
+}
+function buildDetail() {
+  const root = $("#t-detail"); root.innerHTML = "";
+  const g = grp(root, "Detail");
+  const G = k => ["grade", k];
+  slider(g, G("sharpen"), {label: "Sharpen", min: 0, max: 100, def: 0, tip: "Contrast-adaptive sharpening. DLSS 5 already adds detail, so go easy."});
+  slider(g, G("denoise"), {label: "Denoise", min: 0, max: 100, def: 0, tip: "Cleans compression noise. Applied first."});
+  const g2 = grp(root, "Film");
+  slider(g2, G("vignette"), {label: "Vignette", min: 0, max: 100, def: 0});
+  slider(g2, G("grain"), {label: "Grain", min: 0, max: 100, def: 0});
+  grp(root).append(el("div", "note", "Detail effects are part of Color grading — they are skipped when grading is switched off. The preview is scaled, so sharpening and grain look slightly weaker there than in the final video."));
+  refreshers.push(() => root.classList.toggle("off-dim", !S.grade.enabled));
+}
+function buildOutput() {
+  const root = $("#t-output"); root.innerHTML = "";
+  const O = k => ["output", k];
+  const vo = (schema && schema.video_options) || {};
+  const g = grp(root, "Video");
+  segmented(g, O("codec"), "Codec", vo.codec || ["H.264", "HEVC", "AV1", "ProRes Proxy"], (vo.codec || ["H.264", "HEVC", "AV1", "ProRes Proxy"]).map(c => c === "ProRes Proxy" ? "ProRes" : c));
+  segmented(g, O("container"), "Container", vo.container || ["MP4", "MKV", "MOV"]);
+  segmented(g, O("quality"), "Quality", ["Good", "Best", "Max"]);
+  segmented(g, O("encoder"), "Encoder", ["auto", "nvenc", "cpu"], ["Auto", "NVENC", "CPU"]);
+  const encNote = el("div", "note"); g.append(encNote);
+  refreshers.push(() => {
+    encNote.textContent = S.output.codec === "ProRes Proxy" ? "ProRes is always written as .mov." :
+      "Encoder applies when grading or grade-only; a straight DLSS 5 render is encoded by the DLSS node.";
+  });
+  toggle(g, O("audio"), "Keep audio");
+  const g2 = grp(root, "Files");
+  textField(g2, O("out_dir"), "Output folder", "a DLSS5 folder next to each video", "folder");
+  textField(g2, O("suffix"), "Name suffix", "_DLSS5");
+  segmented(g2, O("compare"), "Comparison", ["none", "split", "side"], ["None", "Split", "Side"]);
+  const g3 = grp(root, "Test renders");
+  slider(g3, O("test_seconds"), {label: "Test length", min: 1, max: 30, def: 5, unit: " s"});
+  const g4 = grp(root, "Safety", false);
+  toggle(g4, O("verify"), "Verify DLSS 5", "Proves feature 18 really ran; fails the job if it didn't.");
+}
+
+/* ====================================================================== */
+/* queue                                                                   */
+/* ====================================================================== */
+function renderJobs() {
+  const box = $("#jobs"); const keep = box.scrollTop;
+  box.innerHTML = "";
+  if (!jobs.length) box.append(el("div", "empty-q", "No videos yet."));
+  for (const j of jobs) {
+    const c = el("div", "job" + (j.id === sel ? " sel" : "") + (j.test ? " test" : ""));
+    c.onclick = () => select_(j.id);
+    const th = el("div", "th"); th.style.backgroundImage = `url(/api/thumb?id=${j.id})`;
+    const info = el("div");
+    info.append(el("div", "nm", j.name)); info.lastChild.title = j.src;
+    const i = j.info || {};
+    info.append(el("div", "meta mono", [i.w ? `${i.w}×${i.h}` : "", i.fps ? `${Math.round(i.fps * 100) / 100} fps` : "", i.duration ? fmtT(i.duration, 0) : ""].filter(Boolean).join(" · ")));
+    if (!j.test && (j.trim_in || j.trim_out)) info.append(el("div", "trim mono", `✂ ${fmtT(j.trim_in)} – ${j.trim_out ? fmtT(j.trim_out) : "end"}`));
+    c.append(th, info);
+    if (j.status !== "running") { const x = el("button", "x", "✕"); x.title = "Remove"; x.onclick = e => { e.stopPropagation(); api("/api/remove", {id: j.id}).then(poll); }; c.append(x); }
+    const st = el("div", "st");
+    const tag = el("span", "tag " + j.status, j.status === "running" ? j.stage || "running" : j.status);
+    st.append(tag);
+    if (j.status === "running") {
+      st.append(el("span", "mono", `${Math.round(j.progress * 100)}%`), el("span", "mono", j.detail || ""), el("span", "mono", "· " + fmtT(j.elapsed, 0)));
+      c.append(st); const bar = el("div", "bar"); const b = el("i"); b.style.width = (j.progress * 100).toFixed(1) + "%"; bar.append(b); c.append(bar);
+    } else if (j.status === "done") {
+      st.append(el("span", "mono", fmtT(j.elapsed, 0)));
+      const o = el("button", "btn sm", "Open"); o.onclick = e => { e.stopPropagation(); api("/api/open", {id: j.id, what: "output"}).catch(er => toast(er.message, 1)); };
+      const f = el("button", "btn sm ghost", "Folder"); f.onclick = e => { e.stopPropagation(); api("/api/open", {id: j.id, what: "output", select: true}).catch(er => toast(er.message, 1)); };
+      st.append(o, f);
+      if (j.compare) { const cm = el("button", "btn sm ghost", "Compare"); cm.onclick = e => { e.stopPropagation(); api("/api/open", {id: j.id, what: "compare"}).catch(er => toast(er.message, 1)); }; st.append(cm); }
+      c.append(st);
+    } else if (j.status === "failed") {
+      c.append(st); const er = el("div", "st err", j.error); c.append(er);
+      const r = el("button", "btn sm", "Retry"); r.onclick = e => { e.stopPropagation(); api("/api/render", {ids: [j.id], settings: S}).then(poll); }; st.append(r);
+    } else { if (j.status === "queued") st.append(el("span", null, "waiting")); c.append(st); }
+    box.append(c);
+  }
+  box.scrollTop = keep;
+  const n = jobs.filter(j => ["ready", "failed", "cancelled"].includes(j.status)).length;
+  $("#qCount").textContent = jobs.length ? `${jobs.filter(j => j.status === "done").length}/${jobs.length} done` : "";
+  $("#bRender").textContent = n ? `Render queue (${n})` : "Render queue";
+}
+function updateButtons() {
+  const running = jobs.some(j => j.status === "running" || j.status === "queued");
+  $("#bCancel").style.display = running ? "" : "none";
+  $("#bRender").disabled = !jobs.some(j => ["ready", "failed", "cancelled"].includes(j.status));
+  const j = jobs.find(x => x.id === sel);
+  const has = !!j;
+  ["#bIn", "#bOut", "#bTrimClr", "#bTest", "#bDlssFrame", "#tl"].forEach(s => { $(s).disabled = !has || (s !== "#tl" && j?.test); if (!has) $(s).title = "Add a video first"; });
+  $("#bDlssFrame").disabled = !has || !S?.dlss.enabled || comfyState !== "ready" || !(schema && schema.image_preview);
+  $("#bDlssFrame").title = !(schema && schema.image_preview) && comfyState === "ready" ? "This node-pack version has no image node" : "Run DLSS 5 on this single frame (no temporal history, so the video can look slightly different)";
+  if (S) $("#bTest").textContent = `Test render ${S.output.test_seconds} s from here`;
+  $("#renderedWrap").style.display = j && j.status === "done" && j.output ? "" : "none";
+  $("#swRendered").classList.toggle("on", useRendered);
+  $("#empty").style.display = has ? "none" : "";
+  $("#frame").style.display = has ? "" : "none";
+  if (j) {
+    const ti = j.test ? `test ${fmtT(j.trim_in)} – ${fmtT(j.trim_out)}` : (j.trim_in || j.trim_out) ? `in ${fmtT(j.trim_in)} · out ${j.trim_out ? fmtT(j.trim_out) : "end"}` : "";
+    $("#trimInfo").textContent = ti;
+  } else $("#trimInfo").textContent = "";
+}
+function select_(id) {
+  if (sel === id) return;
+  sel = id; const j = jobs.find(x => x.id === id);
+  if (j) {
+    const tl = $("#tl"); tl.max = Math.max(0.1, j.info.duration || 0.1); tl.step = j.info.fps ? (1 / j.info.fps).toFixed(4) : 0.01;
+    if (times[id] === undefined) times[id] = j.test ? j.trim_in : Math.min((j.info.duration || 0) * 0.25, 30);
+    tl.value = times[id]; updTime();
+  }
+  renderJobs(); refreshAll(); previewNow();
+}
+async function addPaths(paths) {
+  if (!paths.length) return;
+  const r = await api("/api/add", {paths}).catch(e => toast(e.message, 1));
+  if (!r) return;
+  if (!r.added.length) toast("No new videos found there.");
+  await poll();
+  if (r.added.length && (!sel || !jobs.find(j => j.id === sel))) select_(r.added[0]);
+}
+async function pick(kind) {
+  const r = await openBrowser(kind === "folder" ? "addfolder" : "videos");
+  if (r && r.length) addPaths(r);
+}
+
+/* ---------------- in-page file browser ---------------- */
+let fbState = null;
+const lsGet = k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+function openBrowser(mode, start) {
+  // mode: videos (multi files) | addfolder | outdir | lut (single file)
+  return new Promise(resolve => {
+    const T = {videos: "Add videos", addfolder: "Add a folder of videos", outdir: "Choose output folder", lut: "Choose a LUT (.cube)"};
+    fbState = {mode, resolve, sel: new Set(), data: null};
+    $("#fbTitle").textContent = T[mode];
+    $("#fbOk").textContent = mode === "videos" ? "Add selected" : mode === "lut" ? "Use selected" : mode === "addfolder" ? "Add this folder" : "Use this folder";
+    $("#fbFolder").style.display = mode === "videos" ? "" : "none";
+    $("#fb").classList.add("on");
+    fbLoad(start || lsGet("fb_" + (mode === "lut" ? "lut" : "vid")));
+  });
+}
+function fbClose(result) {
+  $("#fb").classList.remove("on");
+  if (fbState) { const r = fbState.resolve; fbState = null; r(result); }
+}
+async function fbLoad(path) {
+  const kind = fbState.mode === "lut" ? "lut" : (fbState.mode === "videos" ? "videos" : "videos");
+  let d;
+  try { d = await api("/api/ls", {path, kind}); }
+  catch (e) { toast(e.message, 1); if (!fbState.data) { try { d = await api("/api/ls", {path: "", kind}); } catch { return; } } else return; }
+  fbState.data = d; fbState.sel.clear();
+  lsSet("fb_" + (fbState.mode === "lut" ? "lut" : "vid"), d.path);
+  $("#fbPath").value = d.path; $("#fbUp").disabled = !d.parent;
+  const pl = $("#fbPlaces"); pl.innerHTML = "";
+  d.places.forEach(p => { const b = el("button", null, p.label); b.title = p.path; b.onclick = () => fbLoad(p.path); pl.append(b); });
+  const list = $("#fbList"); list.innerHTML = "";
+  const join = n => d.path.replace(/[\\/]+$/, "") + d.sep + n;
+  d.dirs.forEach(n => {
+    const r = el("div", "fe dir"); r.append(el("span", "ic", "📁"), el("span", "nm", n));
+    r.onclick = () => fbLoad(join(n)); list.append(r);
+  });
+  const showFiles = fbState.mode === "videos" || fbState.mode === "lut" || fbState.mode === "addfolder";
+  if (showFiles) d.files.forEach(f => {
+    const r = el("div", "fe"); const full = join(f.name);
+    const ck = el("span", "ck", "✓");
+    if (fbState.mode === "addfolder") ck.style.visibility = "hidden";
+    r.append(fbState.mode === "addfolder" ? el("span", "ic", "🎞") : ck, el("span", "nm", f.name), el("span", "sz mono", (f.size / 1048576).toFixed(f.size > 1e9 ? 0 : 1) + " MB"));
+    if (fbState.mode !== "addfolder") {
+      r.onclick = () => {
+        if (fbState.mode === "lut") { fbState.sel.clear(); list.querySelectorAll(".fe.sel").forEach(x => x.classList.remove("sel")); }
+        if (fbState.sel.has(full)) { fbState.sel.delete(full); r.classList.remove("sel"); } else { fbState.sel.add(full); r.classList.add("sel"); }
+        fbInfo();
+      };
+      r.ondblclick = () => fbClose(fbState.mode === "lut" ? full : [full]);
+    }
+    list.append(r);
+  });
+  if (!d.dirs.length && !(showFiles && d.files.length)) list.append(el("div", "none", fbState.mode === "lut" ? "No folders or .cube files here." : "No folders or videos here."));
+  fbInfo();
+}
+function fbInfo() {
+  const d = fbState.data, m = fbState.mode;
+  if (m === "videos") { $("#fbInfo").textContent = `${fbState.sel.size} selected · ${d.files.length} video(s) in this folder · double-click to add one`; $("#fbOk").disabled = !fbState.sel.size; }
+  else if (m === "lut") { $("#fbInfo").textContent = fbState.sel.size ? [...fbState.sel][0] : "Click a .cube file"; $("#fbOk").disabled = !fbState.sel.size; }
+  else if (m === "addfolder") { $("#fbInfo").textContent = `${d.files.length} video(s) here (subfolders are included)`; $("#fbOk").disabled = false; }
+  else { $("#fbInfo").textContent = d.path; $("#fbOk").disabled = false; }
+}
+$("#fbClose").onclick = $("#fbCancel").onclick = () => fbClose(null);
+$("#fb").addEventListener("mousedown", e => { if (e.target.id === "fb") fbClose(null); });
+$("#fbUp").onclick = () => fbState.data.parent && fbLoad(fbState.data.parent);
+$("#fbGo").onclick = () => fbLoad($("#fbPath").value);
+$("#fbPath").addEventListener("keydown", e => e.key === "Enter" && fbLoad($("#fbPath").value));
+$("#fbFolder").onclick = () => fbClose([fbState.data.path]);
+$("#fbOk").onclick = () => {
+  const m = fbState.mode, d = fbState.data;
+  if (m === "videos") fbClose([...fbState.sel]);
+  else if (m === "lut") fbClose([...fbState.sel][0]);
+  else if (m === "addfolder") fbClose([d.path]);
+  else fbClose(d.path);
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape" && fbState) fbClose(null); }, true);
+
+/* ====================================================================== */
+/* preview                                                                 */
+/* ====================================================================== */
+let pvTimer = 0, pvSeq = 0, spinTimer = 0;
+function previewSoon() { clearTimeout(pvTimer); pvTimer = setTimeout(previewNow, 260); }
+function spin(on, text) {
+  clearTimeout(spinTimer);
+  if (on) spinTimer = setTimeout(() => { $("#spinT").textContent = text || "Updating preview…"; $("#spin").classList.add("on"); }, 160);
+  else $("#spin").classList.remove("on");
+}
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+async function previewNow(dlss) {
+  const j = jobs.find(x => x.id === sel); if (!j || !S) return;
+  if (dlss) useRendered = false;
+  const seq = ++pvSeq; const t = +$("#tl").value;
+  spin(true, dlss ? "Running DLSS 5 on this frame…" : null);
+  try {
+    const r = await api(dlss ? "/api/preview_dlss" : "/api/preview", {id: j.id, t, settings: S, use_output: useRendered && j.status === "done"});
+    const [a, b] = await Promise.all([loadImg(r.original), loadImg(r.result)]);
+    if (seq !== pvSeq) return;
+    $("#imOrig").src = a.src; $("#imRes").src = b.src;
+    $("#frame").dataset.ar = a.naturalWidth / a.naturalHeight;
+    layoutFrame();
+    const K = {original: ["", "No changes yet — result = original"], graded: ["grade", "Color grade only · click “Preview DLSS 5 on this frame” to add DLSS"],
+      "dlss+graded": ["dlss", "DLSS 5 frame + color grade"], rendered: ["rend", "Rendered file"]}[r.kind] || ["", r.kind];
+    const kb = $("#kind"); kb.className = "badge " + K[0]; kb.querySelector("span").textContent = K[1];
+    $("#lblR").textContent = r.kind === "rendered" ? "RENDERED" : r.kind === "dlss+graded" ? "DLSS 5" + (gradeActive() ? " + GRADE" : "") : r.kind === "graded" ? "GRADE" : "RESULT";
+  } catch (e) { if (seq === pvSeq) toast(e.message, 1); }
+  finally { if (seq === pvSeq) spin(false); }
+}
+function gradeActive() { return S.grade.enabled && Object.keys(GRADE_DEF).some(k => k !== "enabled" && k !== "lut_strength" && S.grade[k] !== GRADE_DEF[k]); }
+function layoutFrame() {
+  const f = $("#frame"), st = $("#stage"); const ar = +f.dataset.ar || 16 / 9;
+  const W = st.clientWidth - 32, H = st.clientHeight - 32;
+  f.classList.toggle("side", viewMode === "side");
+  if (viewMode === "side") {
+    let w = (W - 6) / 2, h = w / ar; if (h > H) { h = H; w = h * ar; }
+    f.style.width = (w * 2 + 6) + "px"; f.style.height = h + "px";
+    if (!f.querySelector(".pane")) {
+      const p1 = el("div", "pane"), p2 = el("div", "pane");
+      p1.append($("#imOrig"), f.querySelector(".lbl.l")); p2.append($("#imRes"), f.querySelector(".lbl.r")); f.prepend(p1, p2);
+    }
+    $("#imRes").style.clipPath = ""; $("#handle").style.display = "none";
+    $("#imOrig").style.display = $("#imRes").style.display = "";
+    return;
+  }
+  const panes = f.querySelectorAll(".pane");
+  if (panes.length) { panes.forEach(p => { while (p.firstChild) f.insertBefore(p.firstChild, $("#handle")); p.remove(); }); }
+  let w = W, h = w / ar; if (h > H) { h = H; w = h * ar; }
+  f.style.width = w + "px"; f.style.height = h + "px";
+  $("#imOrig").style.display = viewMode === "res" ? "none" : "";
+  $("#imRes").style.display = viewMode === "orig" ? "none" : "";
+  $("#imRes").style.clipPath = viewMode === "wipe" ? `inset(0 0 0 ${wipe * 100}%)` : "";
+  $("#handle").style.display = viewMode === "wipe" ? "" : "none";
+  $("#handle").style.left = wipe * 100 + "%";
+  f.querySelector(".lbl.l").style.display = viewMode === "res" ? "none" : "";
+  f.querySelector(".lbl.r").style.display = viewMode === "orig" ? "none" : "";
+}
+function setMode(m) { viewMode = m; document.querySelectorAll("#viewMode button").forEach(b => b.classList.toggle("on", b.dataset.m === m)); layoutFrame(); }
+
+/* ====================================================================== */
+/* settings persistence                                                    */
+/* ====================================================================== */
+let saveTimer = 0;
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => api("/api/settings", {current: S}).catch(() => {}), 600); }
+function savePresets() { return api("/api/settings", {current: S, presets}); }
+function fillPresets(selName) {
+  const s = $("#presetSel"); s.innerHTML = ""; s.append(new Option("My presets…", ""));
+  Object.keys(presets).sort().forEach(n => s.append(new Option(n, n)));
+  s.append(new Option("＋ Save current as new…", "__new"));
+  s.value = selName || "";
+}
+
+/* ====================================================================== */
+/* polling                                                                 */
+/* ====================================================================== */
+let lastJobsJson = "";
+let failCount = 0;
+function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.classList.toggle("on", !!html); }
+async function poll() {
+  let st; try { st = await api("/api/state"); failCount = 0; banner(""); }
+  catch {
+    if (++failCount >= 2) banner("<b>The studio isn't running.</b> Its black console window was closed or crashed, so the buttons can't do anything.<br>Start <b>DLSS5 Studio.bat</b> again — this page reconnects by itself.");
+    return;
+  }
+  const pc = $("#pComfy"); const prev = comfyState; comfyState = st.comfy.state;
+  pc.className = "pill " + ({ready: "ok", starting: "busy"}[comfyState] || "bad");
+  $("#pComfyT").textContent = comfyState === "ready" ? (st.comfy.gpu || "ComfyUI ready") + " · DLSS 5 ready" : comfyState === "starting" ? "Starting ComfyUI…" : "ComfyUI " + comfyState;
+  pc.title = st.comfy.msg || st.comfy.url;
+  $("#bRetry").style.display = ["error", "offline"].includes(comfyState) ? "" : "none";
+  const pf = $("#pFF"); pf.className = "pill " + (st.ffmpeg ? "ok" : "bad");
+  $("#pFFT").textContent = st.ffmpeg ? "ffmpeg" + (st.nvenc.length ? " · NVENC" : "") : "ffmpeg missing";
+  pf.title = st.missing_filters.length ? "Not in this ffmpeg build (skipped): " + st.missing_filters.join(", ") : "";
+  if (prev !== comfyState && comfyState === "ready") { await loadSchema(); }
+  else if (prev !== comfyState) rebuild();
+  const js = JSON.stringify(st.jobs);
+  if (js !== lastJobsJson) {
+    const before = Object.fromEntries(jobs.map(j => [j.id, j.status]));
+    lastJobsJson = js; jobs = st.jobs;
+    if (sel && !jobs.find(j => j.id === sel)) sel = null;
+    if (!sel && jobs.length) select_(jobs[0].id);
+    renderJobs(); refreshAll();
+    for (const j of jobs) {
+      if (before[j.id] && before[j.id] !== "done" && j.status === "done") { toast(`Finished: ${j.name}`); if (j.id === sel) { useRendered = true; updateButtons(); previewNow(); } }
+      if (before[j.id] && before[j.id] !== "failed" && j.status === "failed") toast(`Failed: ${j.name}\n${j.error}`, 1);
+    }
+  }
+}
+async function loadSchema() {
+  try { schema = await api("/api/schema"); } catch { schema = null; }
+  rebuild();
+}
+function rebuild() { refreshers.length = 0; buildDlss(); buildColor(); buildDetail(); buildOutput(); refreshAll(); }
+
+/* ====================================================================== */
+/* wiring                                                                  */
+/* ====================================================================== */
+function updTime() { const j = jobs.find(x => x.id === sel); const t = +$("#tl").value; $("#tNow").textContent = fmtT(t); $("#tDur").textContent = fmtT(j?.info.duration || 0, 0); if (sel) times[sel] = t; paintTrack(); }
+function paintTrack() {
+  const j = jobs.find(x => x.id === sel), tl = $("#tl"); const D = +tl.max || 1;
+  if (!j || !(j.trim_in || j.trim_out)) { tl.style.setProperty("--trk", ""); return; }
+  const a = j.trim_in / D * 100, b = (j.trim_out || D) / D * 100;
+  tl.style.setProperty("--trk", `linear-gradient(90deg,#2a312d ${a}%,var(--ac) ${a}% ${b}%,#2a312d ${b}%)`);
+}
+function seek(d) { const tl = $("#tl"); tl.value = clamp(+tl.value + d, 0, +tl.max); updTime(); previewSoon(); }
+async function trim(which) {
+  const j = jobs.find(x => x.id === sel); if (!j) return; const t = +$("#tl").value;
+  let a = j.trim_in, b = j.trim_out;
+  if (which === "in") a = t; else if (which === "out") b = t; else a = b = 0;
+  if (b && b <= a) { if (which === "in") b = 0; else return toast("Out point must be after the in point.", 1); }
+  await api("/api/trim", {id: j.id, in: a, out: b}).catch(e => toast(e.message, 1)); poll();
+}
+
+$("#tl").addEventListener("input", () => { updTime(); previewSoon(); });
+document.querySelectorAll("#viewMode button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tabbody>div").forEach(d => d.classList.toggle("on", d.id === "t-" + b.dataset.t));
+});
+$("#bAdd").onclick = $("#bAdd2").onclick = () => pick("files");
+$("#bAddDir").onclick = $("#bAddDir2").onclick = () => pick("folder");
+$("#bPaste").onclick = () => { const v = $("#pastePath").value.trim(); if (v) { addPaths(v.split(/\r?\n/)); $("#pastePath").value = ""; } };
+$("#pastePath").addEventListener("keydown", e => e.key === "Enter" && $("#bPaste").click());
+$("#bRender").onclick = async () => { const r = await api("/api/render", {ids: null, settings: S}).catch(e => toast(e.message, 1)); if (r) { toast(`Rendering ${r.queued} video(s)…`); poll(); } };
+$("#bCancel").onclick = () => api("/api/cancel", {}).then(poll);
+$("#bClear").onclick = () => api("/api/clear_done", {}).then(poll);
+$("#bIn").onclick = () => trim("in"); $("#bOut").onclick = () => trim("out"); $("#bTrimClr").onclick = () => trim("clear");
+$("#bTest").onclick = async () => {
+  const j = jobs.find(x => x.id === sel); if (!j) return;
+  const r = await api("/api/test", {id: j.id, t: +$("#tl").value, settings: S}).catch(e => toast(e.message, 1));
+  if (r) { toast("Test render queued."); await poll(); }
+};
+$("#bDlssFrame").onclick = () => previewNow(true);
+$("#swRendered").onclick = e => { e.preventDefault(); useRendered = !useRendered; updateButtons(); previewNow(); };
+$("#bRetry").onclick = () => api("/api/restart_comfy", {}).then(poll);
+$("#bQuit").onclick = async () => { await api("/api/quit", {}).catch(() => {}); $("#closed").style.display = "grid"; clearInterval(pollTimer); };
+$("#presetSel").onchange = () => {
+  const v = $("#presetSel").value;
+  if (v === "__new") { $("#presetName").style.display = ""; $("#presetName").focus(); $("#presetSel").value = ""; return; }
+  if (v && presets[v]) { const keepOut = S.output; S = Object.assign(clone(presets[v]), {output: Object.assign(clone(keepOut), {})}); refreshAll(); saveSoon(); previewSoon(); toast(`Loaded preset “${v}”`); }
+};
+$("#bPresetSave").onclick = async () => {
+  let name = $("#presetName").style.display === "" ? $("#presetName").value.trim() : $("#presetSel").value;
+  if (!name) { $("#presetName").style.display = ""; $("#presetName").focus(); return; }
+  presets[name] = clone(S); await savePresets().catch(e => toast(e.message, 1));
+  $("#presetName").value = ""; $("#presetName").style.display = "none"; fillPresets(name); toast(`Saved preset “${name}”`);
+};
+$("#presetName").addEventListener("keydown", e => e.key === "Enter" && $("#bPresetSave").click());
+$("#bPresetDel").onclick = async () => { const v = $("#presetSel").value; if (!v || !presets[v]) return toast("Choose one of your presets first."); delete presets[v]; await savePresets(); fillPresets(); toast(`Deleted “${v}”`); };
+$("#bResetAll").onclick = () => {
+  const out = S.output; S.grade = clone(GRADE_DEF); S.dlss.enabled = true;
+  if (schema && schema.fields.length) applyLook("natural"); else S.dlss.look = "natural";
+  S.output = out; refreshAll(); saveSoon(); previewSoon(); toast("Look and grade reset (output settings kept).");
+};
+
+// wipe drag
+(() => {
+  const f = $("#frame"); let drag = false;
+  const at = e => { const r = f.getBoundingClientRect(); wipe = clamp((e.clientX - r.left) / r.width, 0, 1); layoutFrame(); };
+  f.addEventListener("pointerdown", e => { if (viewMode !== "wipe") return; drag = true; f.setPointerCapture(e.pointerId); at(e); });
+  f.addEventListener("pointermove", e => drag && at(e));
+  f.addEventListener("pointerup", () => drag = false);
+})();
+window.addEventListener("resize", layoutFrame);
+document.addEventListener("keydown", e => {
+  if (fbState) return;
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName) && document.activeElement.type !== "range") return;
+  if (e.key === "ArrowRight") { seek(e.shiftKey ? 10 : 1); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { seek(e.shiftKey ? -10 : -1); e.preventDefault(); }
+  else if (e.key === "i" || e.key === "I") trim("in");
+  else if (e.key === "o" || e.key === "O") trim("out");
+  else if (e.key === "c" || e.key === "C") setMode({wipe: "side", side: "orig", orig: "res", res: "wipe"}[viewMode]);
+});
+
+let pollTimer = 0;
+(async function init() {
+  if (location.protocol === "file:") {
+    banner("<b>This page was opened directly as a file, so nothing will work.</b><br>Close it and double-click <b>DLSS5 Studio.bat</b> instead — it opens the studio at http://127.0.0.1:8765.");
+    return;
+  }
+  const store = await api("/api/settings").catch(() => null);
+  S = store ? store.current : {dlss: {enabled: true, look: "natural", values: {}}, grade: clone(GRADE_DEF), output: clone(OUT_DEF)};
+  S.grade = Object.assign(clone(GRADE_DEF), S.grade); S.output = Object.assign(clone(OUT_DEF), S.output);
+  presets = (store && store.presets) || {};
+  fillPresets();
+  rebuild();
+  await poll();
+  if (comfyState === "ready") await loadSchema();
+  pollTimer = setInterval(poll, 1000);
+})();
+</script>
+</body>
+</html>

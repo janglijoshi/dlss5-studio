@@ -1,0 +1,10 @@
+* text=auto
+# cmd.exe needs CRLF line endings (goto/labels misbehave with LF). These files are
+# stored exactly as-is (with CRLF) so clones AND "Download ZIP" both keep CRLF.
+*.bat -text
+*.cmd -text
+*.ps1 -text
+*.py  text eol=lf
+*.html text eol=lf
+*.md  text eol=lf
+*.png binary
