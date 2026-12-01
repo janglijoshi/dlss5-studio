@@ -10,6 +10,8 @@
 ![DLSS 5 Studio](docs/studio.png)
 <sub>The studio UI. The screenshot uses a test pattern and a simulated renderer.</sub>
 
+📖 **[Read the full documentation in the Wiki](https://github.com/janglijoshi/dlss5-studio/wiki)**: installation, every setting, troubleshooting and FAQ.
+
 > **Unofficial community project.** Not affiliated with or endorsed by NVIDIA. This repository contains **no NVIDIA files**: the installer downloads the DLSS 5 runtime from its upstream project, under that project's terms.
 
 ---
@@ -74,6 +76,8 @@ Nothing else is needed. Python, ffmpeg and 7-Zip all come with the install; you 
 If you run it on other hardware, please open an issue with your GPU, driver and whether the setup check passed, so this table can grow.
 
 ## Quick start
+
+Step-by-step guide: **[Wiki → Installation](https://github.com/janglijoshi/dlss5-studio/wiki/Installation)** and **[Quick Start](https://github.com/janglijoshi/dlss5-studio/wiki/Quick-Start)**.
 
 1. **Download this project.** Either [download the ZIP](https://github.com/janglijoshi/dlss5-studio/archive/refs/heads/main.zip) and extract it, or clone it:
    ```
